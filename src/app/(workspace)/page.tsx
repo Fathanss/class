@@ -167,7 +167,7 @@ export default function DashboardPage() {
             <ArrowUpRight className="h-4 w-4" />
           </Link>
           <Link
-            href="/tasksssss"
+            href="/tasks"
             className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-emerald-700"
           >
             <span>Manage Tasks</span>
@@ -231,7 +231,7 @@ export default function DashboardPage() {
               </div>
             </div>
             <Link
-              href="/tasksssss"
+              href="/tasks"
               className="text-xs font-medium text-emerald-700 hover:text-emerald-800 hover:underline"
             >
               View all {totalCount}
@@ -307,7 +307,7 @@ export default function DashboardPage() {
             </h3>
             <p className="mt-1 text-xs leading-relaxed text-slate-600">
               Manage course names and descriptions linked to your homework
-              tasksssss.
+              tasks.
             </p>
             <Link
               href="/mapel"
