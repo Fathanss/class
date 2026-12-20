@@ -1,9 +1,9 @@
 "use client";
 
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Pencil, Plus, Search, Trash2 } from "lucide-react";
-import { DUMMY_TEACHER } from "@/data/dummyData";
+import { supabase } from "@/lib/supabase";
 import { Teacher } from "@/types/kanban";
 import { Offcanvas } from "@/components/ui/Offcanvas";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
@@ -23,7 +23,13 @@ function formatDate(iso: string) {
 
 
 export default function TeacherCrudPage() {
- const [items, setItems] = useState<Teacher[]>(DUMMY_TEACHER);
+ const [items, setItems] = useState<Teacher[]>([]);
+ const [loading, setLoading] = useState(true);
+ const [saving, setSaving] = useState(false);
+ const [deleting, setDeleting] = useState(false);
+ const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+
  const [search, setSearch] = useState("");
  const [currentPage, setCurrentPage] = useState(1);
 
@@ -38,6 +44,40 @@ export default function TeacherCrudPage() {
  // Delete modal state
  const [deleteTarget, setDeleteTarget] = useState<Teacher | null>(null);
 
+ useEffect(() => {
+  let isMounted = true;
+
+  async function fetchTeachers() {
+    setLoading(true);
+    setErrorMsg(null);
+
+      const { data, error } = await supabase
+        .from("teacher")
+        .select("*")
+        .order("updated_at", { ascending: false });
+
+        if (!isMounted) return;
+
+      if (error) {
+        setErrorMsg(`Error fetching teacher: ${error.message}`);
+      } else {
+        setItems((data ?? []) as Teacher[]);
+      }
+
+      if (error) {
+        setErrorMsg(`Error fetching teacher: ${error.message}`);
+      } else {
+        setItems((data ?? []) as Teacher[]);
+      }
+
+      setLoading(false);
+    }
+
+    fetchTeachers();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
  const filteredItems = useMemo(() => {
    const q = search.trim().toLowerCase();
@@ -74,45 +114,93 @@ export default function TeacherCrudPage() {
  };
 
 
- const handleSubmit = (e: React.FormEvent) => {
+ const handleSubmit = async (e: React.FormEvent) => {
    e.preventDefault();
-   if (!formName.trim()) return;
+   const trimmedName = formName.trim();
+   if (!trimmedName || saving) return;
 
+   const trimmedDescription = formDescription.trim() || null;
 
-   const now = new Date().toISOString();
-   if (editingItem) {
-     setItems((prev) =>
-       prev.map((t) =>
-         t.id === editingItem.id
-           ? {
-               ...t,
-               name: formName.trim(),
-               description: formDescription.trim() || null,
-               updated_at: now,
-             }
-           : t
-       )
-     );
-   } else {
-     const created: Teacher = {
-       id: `t-${Date.now()}`,
-       name: formName.trim(),
-       description: formDescription.trim() || null,
-       created_at: now,
-       updated_at: now,
-     };
-     setItems((prev) => [created, ...prev]);
-     setCurrentPage(1);
-   }
-   setDrawerOpen(false);
+  setSaving(true);
+  setErrorMsg(null);
+
+  if (editingItem) {
+      const { data, error } = await supabase
+        .from("teacher")
+        .update({
+          name: trimmedName,
+          description: trimmedDescription,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", editingItem.id)
+        .select()
+        .single();
+
+        if (error) {
+          setErrorMsg(`Error updating teacher: ${error.message}`);
+          setSaving(false);
+          return;
+        }
+
+        const updated = data as Teacher;
+        setItems((prev) =>
+          prev.map((t) => (t.id === updated.id ? updated : t))
+        );
+      } else {
+     const { data, error } = await supabase
+       .from("teacher")
+       .insert({
+          name: trimmedName,
+          description: trimmedDescription,
+       })
+       .select()
+       .single();
+
+        if (error) {
+          setErrorMsg(`Error creating teacher: ${error.message}`);
+          setSaving(false);
+          return;
+        }
+
+        const created = data as Teacher;
+        setItems((prev) => [created, ...prev]);
+        setCurrentPage(1);
+     }
+     setSaving(false);
+     setDrawerOpen(false);
  };
 
 
- const handleConfirmDelete = () => {
-   if (!deleteTarget) return;
-   setItems((prev) => prev.filter((t) => t.id !== deleteTarget.id));
-   setDeleteTarget(null);
- };
+ const handleConfirmDelete = async () => {
+   if (!deleteTarget || deleting) return;
+   
+   const target = deleteTarget;
+   setDeleting(true);
+   setErrorMsg(null);
+
+   const { data, error } = await supabase
+     .from("teacher")
+     .delete()
+     .eq("id", target.id)
+     .select("id");
+
+     setDeleting(false);
+
+    if (error) {
+      setErrorMsg(`Error deleting teacher: ${error.message}`);
+      setDeleteTarget(null);
+      return;
+    }
+
+    if (!data || data.length === 0) {
+      setErrorMsg("Error deleting teacher: No data returned.");
+      setDeleteTarget(null);
+      return;
+    }
+
+    setItems((prev) => prev.filter((t) => t.id !== target.id));
+    setDeleteTarget(null);
+  };
 
 
  return (
@@ -141,6 +229,11 @@ export default function TeacherCrudPage() {
        </button>
      </div>
 
+    {errorMsg && (
+       <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          {errorMsg}
+        </div>
+      )}  
 
      <div className="overflow-hidden rounded-3xl border border-emerald-100 bg-white">
        <div className="border-b border-emerald-100 p-5">
@@ -177,7 +270,7 @@ export default function TeacherCrudPage() {
                    colSpan={4}
                    className="px-5 py-10 text-center text-sm text-slate-500"
                  >
-                   No teachers found matching your search.
+                   No teacher found matching your search.
                  </td>
                </tr>
              ) : (
@@ -235,7 +328,10 @@ export default function TeacherCrudPage() {
 
      <Offcanvas
        open={drawerOpen}
-       onClose={() => setDrawerOpen(false)}
+       onClose={() => {
+      if (!saving) setDrawerOpen(false);
+       }}
+            
        title={editingItem ? "Edit Teacher" : "Add Teacher"}
        subtitle="Enter the teacher's full name and subject focus."
        footer={
