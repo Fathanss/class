@@ -151,11 +151,8 @@ export default function DashboardPage() {
             Dashboard Overview
           </span>
           <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
-            Homework Summary
+            XI-4 Homework 
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Track assignment progress, upcoming due dates, and master records.
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
